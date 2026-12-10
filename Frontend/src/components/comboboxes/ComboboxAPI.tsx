@@ -182,34 +182,43 @@ export function ComboboxAPIsimple({
 import { useDebounce } from "@/hooks/useDebounce"
 import { useInfiniteQuery } from '@tanstack/react-query';
 
+// Devuelve un callback ref para el contenedor scrolleable. Se guarda el nodo en state (no en un ref)
+// porque el contenido del Popover se monta en un Portal un render después de abrirse: con un ref,
+// el effect corría con el contenedor en null y no se volvía a ejecutar hasta que cambiaba la búsqueda.
+function useInfiniteScroll(open: boolean, hasNextPage: boolean, isFetchingNextPage: boolean, fetchNextPage: () => void) {
+    const [container, setContainer] = useState<HTMLElement | null>(null)
+
+    useEffect(() => {
+        if (!container || !open) return;
+
+        const handleScroll = () => {
+            if (
+                container.scrollTop + container.clientHeight >=
+                container.scrollHeight - 20
+            ) {
+                if (hasNextPage && !isFetchingNextPage) {
+                    fetchNextPage();
+                }
+            }
+        };
+
+        container.addEventListener('scroll', handleScroll);
+        return () => container.removeEventListener('scroll', handleScroll);
+    }, [container, open, hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+    return setContainer
+}
+
 export function useModelData(model: string, queryParams?: any, omitirResults?: string | null, search?: string) {
 
-    const getQueryParams = (pageParam: number, search: string) => {
-        if (search != '') return `page=${pageParam}&search=${search}`
-        return `page=${pageParam}`
-    }
-
     const queryFn = async ({ pageParam = 1 }) => {
-        if (search !== undefined && search !== '') {
-            const queryParams = new URLSearchParams(getQueryParams(pageParam, search));
-            const response = await get_generico_params({
-                model,
-                params: queryParams
-            })
-                ;
-            return response.data;
-        } else if (queryParams) {
-            const response = await get_generico_params({
-                model,
-                params: `page=${pageParam}&${queryParams}`
-            });
-            return response.data;
-        } else if (omitirResults) {
-            return await get_generico_params({ model, params: `page=${pageParam}` });
-        } else {
-            const response = await get_generico_params({ model, params: `page=${pageParam}` });
-            return response.data;
-        }
+        // Se combinan página, filtros fijos (queryParams) y búsqueda: antes, al buscar se descartaban los queryParams
+        const params = new URLSearchParams(queryParams || '')
+        params.set('page', String(pageParam))
+        if (search) params.set('search', search)
+
+        const response = await get_generico_params({ model, params: params.toString() })
+        return response.data
     }
 
     return useInfiniteQuery({
@@ -290,32 +299,7 @@ export function ComboboxAPI({
 
     const allItems = data?.pages.flatMap((page) => page.results) || []
 
-    const containerRef = React.useRef(null);
-
-    const setContainerRef = React.useCallback((node) => {
-        if (node !== null) {
-            containerRef.current = node;
-        }
-    }, []);
-
-    useEffect(() => {
-        const container = containerRef?.current;
-        if (!container || !open) return;
-
-        const handleScroll = () => {
-            if (
-                container.scrollTop + container.clientHeight >=
-                container.scrollHeight - 20
-            ) {
-                if (hasNextPage && !isFetchingNextPage) {
-                    fetchNextPage();
-                }
-            }
-        };
-
-        container.addEventListener('scroll', handleScroll);
-        return () => container.removeEventListener('scroll', handleScroll);
-    }, [open, hasNextPage, isFetchingNextPage, fetchNextPage]);
+    const setContainerRef = useInfiniteScroll(open, hasNextPage, isFetchingNextPage, fetchNextPage)
 
     useEffect(() => {
         setValue(initialValue)
@@ -471,32 +455,7 @@ export function ComboboxAPIFormless({
 
     const allItems = data?.pages.flatMap((page) => page.results) || []
 
-    const containerRef = React.useRef(null);
-
-    const setContainerRef = React.useCallback((node) => {
-        if (node !== null) {
-            containerRef.current = node;
-        }
-    }, []);
-
-    useEffect(() => {
-        const container = containerRef?.current;
-        if (!container || !open) return;
-
-        const handleScroll = () => {
-            if (
-                container.scrollTop + container.clientHeight >=
-                container.scrollHeight - 20
-            ) {
-                if (hasNextPage && !isFetchingNextPage) {
-                    fetchNextPage();
-                }
-            }
-        };
-
-        container.addEventListener('scroll', handleScroll);
-        return () => container.removeEventListener('scroll', handleScroll);
-    }, [open, hasNextPage, isFetchingNextPage, fetchNextPage]);
+    const setContainerRef = useInfiniteScroll(open, hasNextPage, isFetchingNextPage, fetchNextPage)
 
     const handleOpenChange = (nextOpen) => {
         setSearch('')

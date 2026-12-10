@@ -285,7 +285,7 @@ class CajaList(generics.ListCreateAPIView):
          'dueño__username': ['icontains', 'isnull', 'exact'],
          'moneda__nombre': ['icontains', 'isnull', 'exact']
     }
-    search_fields = ['caja', 'dueño__username']
+    search_fields = ['caja', 'codigo', 'dueño__username']
 
 class CajaDetail(generics.RetrieveUpdateDestroyAPIView):
     queryset = Caja.objects.all()
