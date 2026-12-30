@@ -191,6 +191,19 @@ sudo certbot --nginx -d api.brasil.estudiotrivelloni.com.ar
 sudo certbot --nginx -d app.brasil.estudiotrivelloni.com.ar
 ```
 
+## Acceso a PostgreSQL desde afuera
+
+El puerto 5432 está abierto para los ODBC, pero desde internet sólo entra `reportes`, que únicamente
+lee vistas. Lo define `pg_hba.conf`, que vive en el volumen `postgres_data` y **no** en el repo. Si se
+recrea el volumen, reemplazar la línea `host all all all scram-sha-256` por:
+
+```
+host all all samenet scram-sha-256
+host gestion_br reportes all scram-sha-256
+```
+
+y recargar con `SELECT pg_reload_conf();`. Para entrar con otro usuario, usar un túnel SSH.
+
 ## Troubleshooting
 
 ### Backend: 502 Bad Gateway
