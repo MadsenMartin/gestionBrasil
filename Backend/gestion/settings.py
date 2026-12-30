@@ -79,6 +79,7 @@ INSTALLED_APPS = [
     'reportes',
     'inversiones',
     'shared',
+    'mcp_consultas',
     'rest_framework',
     'corsheaders',
     'rest_framework_simplejwt',
@@ -155,6 +156,11 @@ else:
     }
 
 
+# Consultas desde Claude (mcp_consultas/README.md). Sin MCP_TOKEN queda cerrado
+MCP_TOKEN = env('MCP_TOKEN', default='')
+REPORTES_DB_USER = env('REPORTES_DB_USER', default='reportes')
+REPORTES_DB_PASSWORD = env('REPORTES_DB_PASSWORD', default='')
+
 # Password validation
 # https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators
 
@@ -216,6 +222,10 @@ LOGGING = {
     "root": {
         "handlers": ["console"],
         "level": "ERROR",
+    },
+    "loggers": {
+        # Deja registro de cada consulta hecha desde Claude
+        "mcp_consultas": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
 

@@ -22,6 +22,7 @@ from django.conf.urls.static import static
 from rest_framework import routers
 from iva import views
 from tesoreria.views import NotificacionesList
+from mcp_consultas.views import mcp
 
 router = routers.DefaultRouter()
 router.register(r'users', views.UserViewSet)
@@ -38,5 +39,6 @@ urlpatterns = [
     path('api/inversiones/', include('inversiones.urls')),
     path('api/notificaciones/', NotificacionesList.as_view(), name="notificaciones"),
     path('api/shared/', include('shared.urls')),
+    path('mcp', mcp, name='mcp'),
 
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
