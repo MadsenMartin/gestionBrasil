@@ -17,7 +17,7 @@ from .authentication import ApiKeyAuthentication, CookiesJWTAuthentication
 from .models import Documento, EstadoDocumento, Persona, UnidadDeNegocio, ClienteProyecto, Imputacion, TiposDocumento
 from django.contrib.auth.models import Group, User
 from rest_framework import permissions, viewsets
-from .serializers import (GroupSerializer, UserSerializer, DocumentoSerializer, DocumentoCrudSerializer, EstadoDocumentoSerializer, 
+from .serializers import (GroupSerializer, UserSerializer, DocumentoSerializer, DocumentoCrudSerializer, DocumentoAltaSerializer, EstadoDocumentoSerializer, 
                           TiposDocumentoSerializer, ImputacionSerializer, PersonaSerializer, UnidadDeNegocioSerializer, ClienteProyectoSerializer)
 from rest_framework import status, filters
 from rest_framework.views import APIView
@@ -25,7 +25,7 @@ from rest_framework.response import Response
 from rest_framework.decorators import api_view
 from rest_framework import generics
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django_filters import rest_framework as drf_filters
 
 class CustomTokenObtainPairView(TokenObtainPairView):
@@ -252,24 +252,69 @@ class DocumentoList(generics.ListCreateAPIView):
     def get_queryset(self):
         return Documento.objects.filter(activo=True).order_by('-fecha_documento', 'id')
 
-    @transaction.atomic
+    def get_authenticators(self):
+        # Con API key se puede crear, pero no listar
+        authenticators = super().get_authenticators()
+        if self.request.method == 'POST':
+            return [ApiKeyAuthentication(), *authenticators]
+        return authenticators
+
     def post(self, request):
         """
-        Maneja la solicitud POST para crear un nuevo documento y registrar su estado y detalles en la base de datos.
-        Parameters:
-            request (Request): La solicitud HTTP que contiene los datos del documento a crear.
+        Crea un documento y registra su estado "Cargado". Acepta API key además de la cookie de sesión.
+        Con `dry_run=true` (en la query o en el body) hace las mismas validaciones pero no guarda nada.
         Returns:
-            Response: Una respuesta HTTP con un diccionario que indica el éxito de la operación y el estado HTTP 201 si la creación 
-            fue exitosa, o los errores de validación y el estado HTTP 400 si la validación falla.
+            201: documento creado.
+            200: dry_run sin problemas, {"valido": true}.
+            400: errores de validación, por campo.
+            409: el comprobante ya existe; `documento_id` indica cuál.
         """
-        serializer = DocumentoCrudSerializer(data=request.data)
-        if serializer.is_valid():
-            documento = serializer.save()
-            EstadoDocumento.objects.create(documento=documento, estado=1, usuario=request.user)
+        try:
+            dry_run = self._leer_dry_run(request)
+        except ValueError as e:
+            return Response({'dry_run': [str(e)]}, status=status.HTTP_400_BAD_REQUEST)
 
-            return Response(DocumentoSerializer(documento).data, status=status.HTTP_201_CREATED)
-        else:
+        serializer = DocumentoAltaSerializer(data=request.data)
+        if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        duplicado = Documento.buscar_duplicado(**serializer.validated_data)
+        if duplicado:
+            return self._respuesta_duplicado(duplicado)
+        if dry_run:
+            return Response({'valido': True})
+
+        try:
+            with transaction.atomic():
+                documento = serializer.save()
+                EstadoDocumento.objects.create(documento=documento, estado=1, usuario=request.user)
+        except IntegrityError:
+            # Otro pedido simultáneo pudo haber creado el mismo comprobante después de buscarlo
+            duplicado = Documento.buscar_duplicado(**serializer.validated_data)
+            if not duplicado:
+                raise
+            return self._respuesta_duplicado(duplicado)
+
+        return Response(DocumentoSerializer(documento).data, status=status.HTTP_201_CREATED)
+
+    @staticmethod
+    def _leer_dry_run(request):
+        valor = request.query_params.get('dry_run', request.data.get('dry_run', False))
+        normalizado = str(valor).strip().lower()
+        if normalizado in ('true', '1'):
+            return True
+        if normalizado in ('false', '0'):
+            return False
+        # Ante un valor dudoso es preferible fallar a crear algo que se quería sólo probar
+        raise ValueError('dry_run debe ser "true" o "false"')
+
+    @staticmethod
+    def _respuesta_duplicado(documento):
+        return Response({
+            'non_field_errors': [f'El comprobante ya está cargado (documento {documento.id}: {documento}).'],
+            'codigo': 'duplicado',
+            'documento_id': documento.id,
+        }, status=status.HTTP_409_CONFLICT)
 
 class DocumentoDetail(generics.RetrieveUpdateDestroyAPIView):
     """

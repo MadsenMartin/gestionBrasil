@@ -4,6 +4,8 @@ server {
     listen 80;
     server_name ${DOMAIN_NAME};
 
+    client_max_body_size 50M;  # Comprobantes y ZIP de importación (el default es 1M)
+
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
     }

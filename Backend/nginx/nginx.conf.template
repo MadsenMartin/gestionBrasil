@@ -29,6 +29,8 @@ server {
     ssl_session_cache shared:SSL:10m;
     ssl_session_timeout 10m;
 
+    client_max_body_size 50M;  # Comprobantes y ZIP de importación (el default es 1M)
+
     # API Backend Django (todas las rutas)
     location / {
         set $backend_upstream backend:8000;

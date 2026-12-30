@@ -80,7 +80,7 @@ export type Registro = {
     receptor: string
     serie: number
     numero: number
-    chave_de_acesso: number | null
+    chave_de_acesso: string | null
     añomes_imputacion_gasto: number
     añomes_imputacion_contable: number
     tiene_cno: boolean

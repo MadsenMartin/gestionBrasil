@@ -77,7 +77,7 @@ class Documento(models.Model):
 
     def ruta_archivo(instance, filename):
         # Obtener el nombre del proveedor
-        proveedor_nombre = instance.proveedor.razon_social.replace(" ", "_")
+        proveedor_nombre = instance.proveedor.nombre().replace(" ", "_")
         # Obtener el año actual o de la fecha de la factura
         año = instance.fecha_documento.year
         # Crear la ruta completa
@@ -90,7 +90,8 @@ class Documento(models.Model):
     receptor = models.ForeignKey(Persona, on_delete=models.DO_NOTHING, related_name="receptor_documento")
     serie = models.SmallIntegerField(default=0)
     numero = models.IntegerField()
-    chave_de_acesso = models.BigIntegerField
+    # Texto y no número: tiene 44 dígitos (NF-e) o 50 (NFS-e nacional) y puede llevar letras
+    chave_de_acesso = models.CharField(max_length=50, null=True, blank=True, db_index=True)
     añomes_imputacion_gasto = models.IntegerField()
     añomes_imputacion_contable = models.IntegerField(
     validators=[
@@ -107,7 +108,8 @@ class Documento(models.Model):
     impuestos_retidos = models.DecimalField(decimal_places=2, max_digits= 15, null=True, blank=True)
     moneda = models.ForeignKey('shared.Moneda', on_delete=models.DO_NOTHING)
     fecha_pago = models.DateField(null=True, blank=True)
-    archivo = models.FileField(upload_to=ruta_archivo)
+    # La ruta incluye el nombre del proveedor (hasta 100 caracteres), no entra en el default de 100
+    archivo = models.FileField(upload_to=ruta_archivo, max_length=255)
     fecha_carga = models.DateTimeField(auto_now_add=True)
     municipio = models.ForeignKey('shared.Municipio', on_delete=models.DO_NOTHING, null=True)
     imputado = models.BooleanField(default=False) # Indica si el documento tiene un registro FC asociado
@@ -145,7 +147,19 @@ class Documento(models.Model):
     class Meta:
         unique_together = ('tipo_documento', 'serie', 'numero', 'proveedor', 'activo')
     ordering = ['-fecha_documento', '-id']
-    
+
+    # Largo mínimo para tomar la chave como única entre todos los proveedores. Las NFS-e
+    # municipales usan códigos cortos que sí pueden repetirse.
+    LARGO_CHAVE_UNICA = 44
+
+    @classmethod
+    def buscar_duplicado(cls, tipo_documento, numero, proveedor, serie=0, chave_de_acesso=None, **_):
+        """Documento activo que ya representa al mismo comprobante, o None."""
+        filtro = models.Q(tipo_documento=tipo_documento, serie=serie, numero=numero, proveedor=proveedor)
+        if chave_de_acesso and len(chave_de_acesso) >= cls.LARGO_CHAVE_UNICA:
+            filtro |= models.Q(chave_de_acesso=chave_de_acesso)
+        return cls.objects.filter(filtro, activo=True).order_by('id').first()
+
     def validate_unique(self, exclude=None):
         super().validate_unique(exclude)
         if Documento.objects.filter(

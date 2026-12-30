@@ -1,3 +1,5 @@
+import re
+
 from django.contrib.auth.models import Group, User
 from rest_framework import serializers
 from .models import Documento, EstadoDocumento, TiposDocumento, Persona, Imputacion, UnidadDeNegocio, ClienteProyecto
@@ -63,9 +65,19 @@ class RegistroSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 class DocumentoCrudSerializer(serializers.ModelSerializer):
+    # Se declara a mano para validar el largo recién después de sacar espacios y puntos
+    chave_de_acesso = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+
     class Meta:
         model = Documento
         fields = "__all__"
+
+    def validate_chave_de_acesso(self, value):
+        chave = re.sub(r'[^0-9A-Za-z]', '', value or '').upper()
+        maximo = Documento._meta.get_field('chave_de_acesso').max_length
+        if len(chave) > maximo:
+            raise serializers.ValidationError(f'La chave de acesso no puede tener más de {maximo} caracteres.')
+        return chave or None
 
     def create(self, validated_data):
         # Sobrescribo este método por un problema de que al crear un documento a través del serializer,
@@ -76,6 +88,15 @@ class DocumentoCrudSerializer(serializers.ModelSerializer):
         if 'activo' not in self.initial_data:
             validated_data.pop('activo', None)
         return super().create(validated_data)
+
+class DocumentoAltaSerializer(DocumentoCrudSerializer):
+    """
+    Alta de documentos. Todo documento nace activo, sin imputar y sin pagar.
+    La unicidad la resuelve la vista con Documento.buscar_duplicado, para poder informar cuál ya existe.
+    """
+    class Meta(DocumentoCrudSerializer.Meta):
+        read_only_fields = ['activo', 'imputado', 'fecha_pago']
+        validators = []
 
 class DocumentoSerializer(DocumentoCrudSerializer):
     tipo_documento = serializers.SlugRelatedField(slug_field='tipo_documento', queryset=TiposDocumento.objects.all())

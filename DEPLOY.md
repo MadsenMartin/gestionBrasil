@@ -159,6 +159,8 @@ server {
     listen 80;
     server_name api.brasil.estudiotrivelloni.com.ar;
 
+    client_max_body_size 50M;  # Comprobantes y ZIP de importación (el default es 1M)
+
     location / {
         proxy_pass http://localhost:8000;
         proxy_set_header Host $host;

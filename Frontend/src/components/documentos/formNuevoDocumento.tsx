@@ -41,7 +41,7 @@ export function FormNuevoDocumento({ setCurrentAdjunto, addDocumento, updateDocu
         receptor: z.number().int().min(1, "Este campo es requerido"),
         serie: z.coerce.number().int(),
         numero: z.coerce.number().int(),
-        chave_de_acesso: z.coerce.number().int().optional().nullable(),
+        chave_de_acesso: z.string().optional().nullable(),
         añomes_imputacion_gasto: z.coerce.number(),
         añomes_imputacion_contable: z.coerce.number(),
         tiene_cno: z.boolean(),
