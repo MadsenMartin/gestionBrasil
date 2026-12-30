@@ -13,6 +13,7 @@ from shared.models import Moneda, Municipio
 from shared.filters import StableOrderingFilter
 from tesoreria.models import Caja, Registro
 from tesoreria.models.pagos import PagoFactura
+from .authentication import ApiKeyAuthentication, CookiesJWTAuthentication
 from .models import Documento, EstadoDocumento, Persona, UnidadDeNegocio, ClienteProyecto, Imputacion, TiposDocumento
 from django.contrib.auth.models import Group, User
 from rest_framework import permissions, viewsets
@@ -412,6 +413,45 @@ class TipoDocumentoList(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
     queryset = TiposDocumento.objects.all().order_by('id')
     serializer_class = TiposDocumentoSerializer
+
+class CatalogosView(APIView):
+    """
+    Todos los catálogos necesarios para cargar un comprobante, en una sola respuesta y sin paginar.
+    Sólo lectura y sólo ítems activos. Acepta API key además de la cookie de sesión.
+
+    En cada ítem, `id` es lo que se envía al crear un comprobante y `nombre` es el texto a mostrar.
+    """
+    authentication_classes = [ApiKeyAuthentication, CookiesJWTAuthentication]
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        return Response({
+            'proveedores': self._personas(1),
+            'receptores': self._personas(2),
+            'clientes_proyectos': [
+                {'id': c.id, 'nombre': c.cliente_proyecto, 'unidad_de_negocio': c.unidad_de_negocio_id}
+                for c in ClienteProyecto.objects.filter(activo=True).order_by('cliente_proyecto', 'id')
+            ],
+            'imputaciones': self._simples(Imputacion, 'imputacion'),
+            'tipos_documento': self._simples(TiposDocumento, 'tipo_documento'),
+            'unidades_de_negocio': self._simples(UnidadDeNegocio, 'unidad_de_negocio'),
+            'monedas': self._simples(Moneda, 'nombre'),
+            'municipios': self._simples(Municipio, 'nombre'),
+        })
+
+    @staticmethod
+    def _personas(proveedor_receptor):
+        personas = Persona.objects.filter(proveedor_receptor=proveedor_receptor, activo=True)
+        return [
+            {'id': p.id, 'nombre': str(p), 'razon_social': p.razon_social,
+             'nombre_fantasia': p.nombre_fantasia, 'cnpj': p.cnpj}
+            for p in personas.order_by('razon_social', 'nombre_fantasia', 'id')
+        ]
+
+    @staticmethod
+    def _simples(modelo, campo):
+        items = modelo.objects.filter(activo=True).order_by(campo, 'id')
+        return [{'id': pk, 'nombre': nombre} for pk, nombre in items.values_list('id', campo)]
 
 class RestaurarDocumento(APIView):
     """

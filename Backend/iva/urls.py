@@ -5,6 +5,7 @@ from . import views
 app_name = "iva"
 urlpatterns = [
     path("", views.DocumentoList.as_view(), name="index"),
+    path("catalogos/", views.CatalogosView.as_view(), name="catalogos"),
     path("clientes_proyectos/", views.ClienteProyectoList.as_view(), name="clientes_proyectos"),
     path("clientes_proyectos/<int:pk>/",views.ClienteProyectoDetail.as_view(),name="cliente_proyecto_detail"),
     path("tipos_documento/", views.TipoDocumentoList.as_view(), name="tipos_documento"),

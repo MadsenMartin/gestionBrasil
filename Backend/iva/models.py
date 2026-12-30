@@ -1,4 +1,6 @@
 from ast import mod
+import hashlib
+import secrets
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
@@ -171,3 +173,39 @@ class EstadoDocumento(models.Model):
     estado = models.IntegerField(choices=ESTADOS_CHOICES, default=1)
     usuario = models.ForeignKey(User, null=True, blank=True,related_name='documentos_eliminados', on_delete=models.DO_NOTHING)
     timestamp = models.DateTimeField(auto_now_add=True)
+
+class ApiKey(models.Model):
+    """
+    Clave de larga duración para que una app externa use la API sin navegador.
+    Sólo sirve en las vistas que declaran ApiKeyAuthentication; en el resto de la API da 401.
+    Se guarda únicamente el hash: la clave en texto plano se ve una sola vez, al generarla.
+    """
+    PREFIJO = 'gbr_'
+
+    nombre = models.CharField(max_length=100, help_text='Para qué app o persona es esta clave')
+    usuario = models.ForeignKey(User, on_delete=models.CASCADE, related_name='api_keys',
+                                help_text='Usuario a nombre del cual actúa la clave')
+    inicio = models.CharField(max_length=12, editable=False, help_text='Primeros caracteres, para reconocerla')
+    hash = models.CharField(max_length=64, unique=True, editable=False)
+    activa = models.BooleanField(default=True, help_text='Desmarcar para revocarla')
+    creada = models.DateTimeField(auto_now_add=True)
+    ultimo_uso = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = "API key"
+        verbose_name_plural = "API keys"
+
+    def __str__(self):
+        return f"{self.nombre} ({self.inicio}...)"
+
+    @staticmethod
+    def hashear(clave):
+        # Alcanza con SHA-256 porque la clave es aleatoria de 256 bits, no una contraseña elegida
+        return hashlib.sha256(clave.encode()).hexdigest()
+
+    def generar_clave(self):
+        """Asigna una clave nueva (sin guardar) y la devuelve en texto plano."""
+        clave = self.PREFIJO + secrets.token_urlsafe(32)
+        self.inicio = clave[:12]
+        self.hash = self.hashear(clave)
+        return clave
