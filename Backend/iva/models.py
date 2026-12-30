@@ -89,7 +89,9 @@ class Documento(models.Model):
     proveedor = models.ForeignKey(Persona, on_delete=models.DO_NOTHING, related_name="proveedor_documento")
     receptor = models.ForeignKey(Persona, on_delete=models.DO_NOTHING, related_name="receptor_documento")
     serie = models.SmallIntegerField(default=0)
-    numero = models.IntegerField()
+    # Hasta 15 cifras: con más, el navegador lo redondea (Number de JavaScript)
+    NUMERO_MAXIMO = 10 ** 15 - 1
+    numero = models.BigIntegerField(validators=[MaxValueValidator(NUMERO_MAXIMO)])
     # Texto y no número: tiene 44 dígitos (NF-e) o 50 (NFS-e nacional) y puede llevar letras
     chave_de_acesso = models.CharField(max_length=50, null=True, blank=True, db_index=True)
     añomes_imputacion_gasto = models.IntegerField()

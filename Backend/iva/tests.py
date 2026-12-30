@@ -180,6 +180,13 @@ class AltaDocumentoTests(TestCase):
         self.assertEqual(r.status_code, 400)
         self.assertIn('chave_de_acesso', r.data)
 
+    def test_numero_hasta_15_cifras(self):
+        r = self.post(numero=999999999999999)
+        self.assertEqual((r.status_code, r.data['numero']), (201, 999999999999999))
+        r = self.post(numero=1000000000000000)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('numero', r.data)
+
     def test_altas_simultaneas(self):
         existente = self.post().data['id']
         original = Documento.buscar_duplicado

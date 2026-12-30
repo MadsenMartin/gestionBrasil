@@ -907,6 +907,8 @@ class ImportarDocumentos(APIView):
             numero_val = int(numero_val)
         except ValueError:
             raise ValueError(f'Numero_Nota inválido, debe ser un entero: {numero_val}')
+        if numero_val > Documento.NUMERO_MAXIMO:
+            raise ValueError(f'Numero_Nota inválido, no puede tener más de 15 cifras: {numero_val}')
 
         añomes_gasto = get('añomes_imputacion_gasto')
         if añomes_gasto is None:

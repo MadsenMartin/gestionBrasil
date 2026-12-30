@@ -16,7 +16,7 @@ export const formSchema = z.object({
         proveedor: z.number().int().min(1, "Este campo es requerido"),
         receptor: z.number().int().min(1, "Este campo es requerido"),
         serie: z.coerce.number().int(),
-        numero: z.coerce.number().int(),
+        numero: z.coerce.number().int().max(999999999999999, "No puede tener más de 15 cifras"),
         chave_de_acesso: z.string().optional().nullable(),
         añomes_imputacion_gasto: z.coerce.number(),
         añomes_imputacion_contable: z.coerce.number(),
